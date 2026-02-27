@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Face TopUp - Gaming Shop</title>
+    
+    <!-- Google Fonts: Teko -->
+    <link href="https://fonts.googleapis.com/css2?family=Teko:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+
+    <style>
+        :root {
+            --primary-color: #6336be; 
+            --secondary-color: #150930; 
+            --accent-green: #00c853; 
+            --bg-light: #f4f6f9;
+            --white: #ffffff;
+            --status-pending: #ff9800; /* Orange */
+            --status-success: #00c853; /* Green */
+            --status-cancel: #ff4757;  /* Red */
+            --font-family: 'Teko', sans-serif;
+            --bkash-color: #e2136e;
+            --nagad-color: #f7941d;
+        }
+
+        * { box-sizing: border-box; font-family: var(--font-family); -webkit-tap-highlight-color: transparent; letter-spacing: 0.5px; }
+        body { margin: 0; padding: 0; background-color: var(--bg-light); padding-bottom: 80px; font-size: 18px; }
+
+        header {
+            background-color: var(--white);
+            padding: 10px 20px;
+            display: flex; justify-content: space-between; align-items: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            position: sticky; top: 0; z-index: 1000;
+        }
+
+        .logo { cursor: pointer; display: flex; align-items: center; max-width: 150px; aspect-ratio: 1280 / 364; overflow: hidden; }
+        .logo img { width: 100%; height: 100%; object-fit: contain; }
+
+        .floating-popup {
+            position: fixed;
+            bottom: 110px; 
+            right: 20px;
+            width: 65px;
+            height: 65px;
+            z-index: 2000;
+            display: none; 
+            text-decoration: none;
+        }
+        .floating-popup img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        .login-btn { background-color: var(--primary-color); color: white; padding: 5px 20px; border-radius: 5px; font-weight: 500; border: none; cursor: pointer; font-size: 18px; text-transform: uppercase; }
+        
+        .header-user-circle { 
+            width: 40px; height: 40px; 
+            background: var(--primary-color); 
+            color: white; border-radius: 50%; 
+            display: flex; align-items: center; justify-content: center; 
+            font-size: 20px; font-weight: 600; cursor: pointer;
+            border: 2px solid #ddd;
+        }
+
+        .slider-box { width: 92%; margin: 15px auto; aspect-ratio: 1280 / 527; border-radius: 15px; overflow: hidden; position: relative; box-shadow: 0 5px 15px rgba(0,0,0,0.1); background: #eee; }
+        .slider-box a { width: 100%; height: 100%; display: none; text-decoration: none; }
+        .slider-box a.active { display: block; animation: fade 0.8s; }
+        .slider-box img { width: 100%; height: 100%; object-fit: cover; border-radius: 15px; }
+        @keyframes fade { from {opacity: 0.5} to {opacity: 1} }
+
+        .section-title { font-size: 22px; color: var(--secondary-color); font-weight: 600; border-left: 5px solid var(--accent-green); padding-left: 10px; margin: 25px 15px 10px; text-transform: uppercase; }
+        
+        .product-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; padding: 5px 15px; margin-bottom: 20px; }
+        .product-item { text-align: center; cursor: pointer; }
+        .product-circle { width: 85px; height: 85px; border-radius: 50%; background: linear-gradient(135deg, var(--primary-color), var(--secondary-color)); margin: 0 auto; display: flex; align-items: center; justify-content: center; overflow: hidden; border: 3px solid var(--white); box-shadow: 0 4px 12px rgba(99, 54, 190, 0.3); }
+        .product-circle img { width: 100%; height: 100%; object-fit: cover; }
+        .product-name { margin-top: 5px; font-size: 18px; font-weight: 500; color: #333; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+        .card { background: var(--white); border-radius: 20px; overflow: hidden; box-shadow: 0 4px 15px rgba(0,0,0,0.06); margin: 0 15px 20px; }
+        .card-header { background: var(--primary-color); padding: 25px 20px; color: white; display: flex; align-items: center; gap: 15px; }
+        .card-header img { width: 65px; height: 65px; border-radius: 12px; background: white; object-fit: cover; border: 2px solid rgba(255,255,255,0.3); }
+        .header-info h2 { margin: 0; font-size: 26px; line-height: 1; letter-spacing: 1px; }
+        
+        .input-group { padding: 15px 20px 5px; }
+        .input-group label { display: block; font-weight: 500; margin-bottom: 5px; color: var(--primary-color); font-size: 18px; text-transform: uppercase; }
+        .input-group input { width: 100%; padding: 10px 12px; border: 2px solid #eee; border-radius: 10px; outline: none; font-size: 18px; transition: 0.3s; }
+        .input-group input:focus { border-color: var(--primary-color); }
+
+        .price-grid { display: grid; grid-template-columns: 1fr; gap: 10px; padding: 15px 20px 20px; }
+        .price-item { border: 2px solid #eee; padding: 12px 15px; border-radius: 12px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; transition: 0.2s; }
+        .price-item.selected { border-color: var(--primary-color); background: #f4efff; transform: scale(1.02); }
+        .price-item .tk { color: #e91e63; font-weight: 700; font-size: 22px; }
+
+        /* --- Updated Black Color --- */
+        .btn-action { width: 100%; background: #000000; color: white; border: none; padding: 14px; border-radius: 12px; font-size: 22px; font-weight: 600; cursor: pointer; text-transform: uppercase; transition: 0.3s; }
+        .admin-box { background: #000000; color: white; padding: 15px; margin: 15px; border-radius: 12px; text-align: center; }
+        /* --------------------------- */
+
+        .copy-btn { background: var(--accent-green); color: white; border: none; padding: 4px 12px; border-radius: 5px; font-size: 14px; cursor: pointer; margin-top: 5px; text-transform: uppercase; }
+        
+        .order-card { background: white; margin: 0 15px 15px; padding: 15px; border-radius: 15px; box-shadow: 0 4px 10px rgba(0,0,0,0.05); border: 1px solid #eee; }
+        .order-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; border-bottom: 1px dashed #ddd; padding-bottom: 8px; }
+        .order-body { font-size: 16px; color: #444; line-height: 1.5; }
+        .order-footer { margin-top: 10px; font-size: 14px; color: #888; border-top: 1px solid #f9f9f9; padding-top: 8px; }
+        
+        .status-badge { padding: 4px 12px; border-radius: 8px; font-size: 14px; color: white; font-weight: 600; text-transform: uppercase; display: inline-block; }
+        .status-badge.pending { background-color: var(--status-pending); }
+        .status-badge.success { background-color: var(--status-success); }
+        .status-badge.cancel, .status-badge.cancelled { background-color: var(--status-cancel); }
+
+        .bottom-nav { position: fixed; bottom: 0; width: 100%; background: var(--white); display: flex; justify-content: space-around; padding: 10px 0; box-shadow: 0 -3px 15px rgba(0,0,0,0.08); z-index: 1000; }
+        .nav-item { text-align: center; color: #888; flex: 1; cursor: pointer; font-size: 14px; transition: 0.3s; text-transform: uppercase; }
+        .nav-item.active { color: var(--primary-color); font-weight: 600; }
+        .nav-item i { font-size: 20px; display: block; margin-bottom: 2px; }
+
+        .page-section { display: none; padding: 10px 0; }
+        .active-section { display: block; }
+
+        #authModal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 2000; display: none; align-items: center; justify-content: center; }
+        .auth-card { background: white; width: 90%; max-width: 400px; border-radius: 20px; padding: 25px; position: relative; }
+        .close-auth { position: absolute; top: 15px; right: 20px; font-size: 24px; cursor: pointer; color: #888; }
+        .auth-title { font-size: 28px; text-align: center; color: var(--primary-color); margin-bottom: 20px; text-transform: uppercase; font-weight: 600; }
+        .auth-switch { text-align: center; margin-top: 15px; font-size: 16px; cursor: pointer; color: var(--primary-color); text-decoration: underline; }
+
+        .payment-methods { display: flex; justify-content: center; gap: 20px; padding: 15px; }
+        .method-card { 
+            width: 70px; text-align: center; cursor: pointer; transition: 0.3s;
+        }
+        .method-card img { 
+            width: 60px; height: 60px; border-radius: 50%; object-fit: cover; 
+            border: 3px solid #eee; transition: 0.3s; display: block; margin: 0 auto;
+        }
+        .method-card div { font-size: 14px; font-weight: 600; text-transform: uppercase; margin-top: 5px; color: #555; }
+        
+        #bkashM.active img { border-color: var(--bkash-color); box-shadow: 0 0 10px rgba(226, 19, 110, 0.2); }
+        #nagadM.active img { border-color: var(--nagad-color); box-shadow: 0 0 10px rgba(247, 148, 29, 0.2); }
+
+        #loader { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: var(--white); display: flex; justify-content: center; align-items: center; z-index: 9999; }
+        .spinner { border: 4px solid #f3f3f3; border-top: 4px solid var(--primary-color); border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+    <div id="loader"><div class="spinner"></div></div>
+
+    <!-- Floating Popup -->
+    <a id="popupLink" href="#" target="_blank" class="floating-popup">
+        <img id="popupImg" src="" alt="Popup">
+    </a>
+
+    <div id="authModal">
+        <div class="auth-card">
+            <span class="close-auth" onclick="toggleAuthModal(false)">&times;</span>
+            <div id="loginBox">
+                <div class="auth-title">Login</div>
+                <div class="input-group" style="padding: 10px 0;"><label>Email Address</label><input type="email" id="loginEmail" placeholder="Enter email"></div>
+                <div class="input-group" style="padding: 10px 0;"><label>Password</label><input type="password" id="loginPass" placeholder="Enter password"></div>
+                <button class="btn-action" onclick="handleLogin()">Login</button>
+                <div class="auth-switch" onclick="switchAuth('reg')">Don't have an account? Register</div>
+            </div>
+            <div id="regBox" style="display:none;">
+                <div class="auth-title">Register</div>
+                <div class="input-group" style="padding: 10px 0;"><label>Full Name</label><input type="text" id="regName" placeholder="Enter name"></div>
+                <div class="input-group" style="padding: 10px 0;"><label>Email Address</label><input type="email" id="regEmail" placeholder="Enter email"></div>
+                <div class="input-group" style="padding: 10px 0;"><label>Password</label><input type="password" id="regPass" placeholder="Enter password"></div>
+                <button class="btn-action" onclick="handleReg()">Create Account</button>
+                <div class="auth-switch" onclick="switchAuth('login')">Already have an account? Login</div>
+            </div>
+        </div>
+    </div>
+
+    <header>
+        <div class="logo" onclick="showSection('homeSection')">
+            <img id="headerLogoImg" src="" alt="Logo">
+        </div>
+        <div id="headerAuthArea">
+            <button class="login-btn" onclick="toggleAuthModal(true)">Login</button>
+        </div>
+    </header>
+
+    <div id="homeSection" class="page-section active-section">
+        <div class="slider-box" id="mainSlider"></div>
+        <div id="dynamicHomeContent"></div>
+    </div>
+
+    <div id="productDetailSection" class="page-section">
+        <div class="card">
+            <div class="card-header">
+                <img id="detailImg" src="" alt="">
+                <div class="header-info">
+                    <h2 id="detailTitle"></h2>
+                    <span id="detailDelivery" style="font-size: 16px; opacity: 0.9;"></span>
+                </div>
+            </div>
+            <div class="input-group">
+                <label id="inputLabel"></label>
+                <input type="text" id="playerTag" placeholder="Enter here...">
+            </div>
+            <div style="padding: 10px 20px 0; font-weight: 600; color: var(--primary-color); text-transform: uppercase; font-size: 19px;">Select Package:</div>
+            <div class="price-grid" id="priceGrid"></div>
+            <div style="padding: 0 20px 20px;">
+                <button class="btn-action" onclick="toPayment()">Continue to Payment</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="paymentSection" class="page-section">
+        <div class="card">
+            <div style="padding: 20px; border-bottom: 1px solid #eee; text-align: center;">
+                <h3 style="margin:0; color: var(--primary-color); text-transform: uppercase; font-size: 24px;">Complete Payment</h3>
+                <p id="paySummaryText" style="margin:5px 0 0; color:#666; font-size: 16px;"></p>
+            </div>
+            <div class="payment-methods">
+                <div class="method-card" id="bkashM" onclick="setMethod('bkash')"><img id="bkashLogo" src="" alt="bkash"><div>BKASH</div></div>
+                <div class="method-card" id="nagadM" onclick="setMethod('nagad')"><img id="nagadLogo" src="" alt="nagad"><div>NAGAD</div></div>
+            </div>
+            <div id="payDetails" style="display:none;">
+                <div class="admin-box">
+                    <span id="mName"></span> Personal Number 
+                    <div style="font-size: 26px; font-weight: 700; margin: 5px 0;" id="adminPhone"></div>
+                    <button class="copy-btn" onclick="copyNum()">Copy Number</button>
+                </div>
+                <div class="input-group"><label>Your Payment Number:</label><input type="number" id="senderPhone" placeholder="01XXXXXXXXX"></div>
+                <div class="input-group"><label>Transaction ID (TrxID):</label><input type="text" id="trxID" placeholder="Ex: 8N7X6W5Q"></div>
+                <div style="padding: 0 20px 20px;"><button class="btn-action" onclick="submitOrder()">Confirm Order</button></div>
+            </div>
+        </div>
+    </div>
+    
+    <div id="orderSection" class="page-section"><div class="section-title">My Orders</div><div id="orderList"></div></div>
+
+    <div id="profileSection" class="page-section">
+        <div class="card" style="padding: 30px 20px; text-align: center;">
+            <div id="profCircle" style="width: 100px; height: 100px; background: var(--primary-color); color: white; border-radius: 50%; margin: 0 auto 15px; display: flex; align-items: center; justify-content: center; font-size: 50px; border: 4px solid #eee; font-weight: bold;">
+                U
+            </div>
+            <h2 id="profName" style="margin:0; text-transform: uppercase; color: var(--secondary-color);">User Name</h2>
+            <p id="profEmail" style="margin: 5px 0 20px; color: #666;">user@gmail.com</p>
+            <button class="btn-action" style="background: #ff4757;" onclick="handleLogout()">Logout</button>
+        </div>
+    </div>
+
+    <div class="bottom-nav">
+        <div class="nav-item active" id="btnH" onclick="showSection('homeSection')"><i class="fa-solid fa-house"></i>Home</div>
+        <div class="nav-item" id="btnO" onclick="showSection('orderSection')"><i class="fa-solid fa-cart-shopping"></i>Orders</div>
+        <div class="nav-item" id="btnP" onclick="showSection('profileSection')"><i class="fa-solid fa-user-circle"></i>Profile</div>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyAKNxTjfVH1aljg2QzOM55nzpaOrebCGkY",
+            authDomain: "zofi-topup.firebaseapp.com",
+            projectId: "zofi-topup",
+            storageBucket: "zofi-topup.firebasestorage.app",
+            messagingSenderId: "473285746247",
+            appId: "1:473285746247:web:ccec1457d021a0566e9b62"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+        const auth = firebase.auth();
+
+        let APP_DATA = { sliderData: [], categories: [], payments: {} };
+        let slideIdx = 0, selectedProduct = null, selectedPackage = null, selectedMethodNum = "";
+        let currentUser = null;
+
+        auth.onAuthStateChanged(user => {
+            currentUser = user;
+            updateHeaderUI();
+            if(user && user.displayName) {
+                const firstLetter = user.displayName.charAt(0).toUpperCase();
+                document.getElementById('profName').innerText = user.displayName;
+                document.getElementById('profEmail').innerText = user.email;
+                document.getElementById('profCircle').innerText = firstLetter;
+            }
+        });
+
+        function toggleAuthModal(show) { document.getElementById('authModal').style.display = show ? 'flex' : 'none'; }
+        function switchAuth(type) {
+            document.getElementById('loginBox').style.display = type === 'login' ? 'block' : 'none';
+            document.getElementById('regBox').style.display = type === 'reg' ? 'block' : 'none';
+        }
+
+        async function handleReg() {
+            const name = document.getElementById('regName').value;
+            const email = document.getElementById('regEmail').value;
+            const pass = document.getElementById('regPass').value;
+            if(!name || !email || pass.length < 6) return alert("Please fill details");
+            try {
+                const res = await auth.createUserWithEmailAndPassword(email, pass);
+                await res.user.updateProfile({ displayName: name });
+                
+                currentUser = auth.currentUser; 
+                document.getElementById('profName').innerText = name;
+                document.getElementById('profCircle').innerText = name.charAt(0).toUpperCase();
+                updateHeaderUI();
+
+                alert("Account Created!"); toggleAuthModal(false);
+            } catch (e) { alert(e.message); }
+        }
+
+        async function handleLogin() {
+            const email = document.getElementById('loginEmail').value;
+            const pass = document.getElementById('loginPass').value;
+            try { await auth.signInWithEmailAndPassword(email, pass); toggleAuthModal(false); } catch (e) { alert("Invalid credentials"); }
+        }
+
+        function handleLogout() { auth.signOut(); alert("Logged Out"); showSection('homeSection'); }
+
+        function updateHeaderUI() {
+            const area = document.getElementById('headerAuthArea');
+            if(currentUser && currentUser.displayName) {
+                const firstLetter = currentUser.displayName.charAt(0).toUpperCase();
+                area.innerHTML = `<div class="header-user-circle" onclick="showSection('profileSection')">${firstLetter}</div>`;
+            } else { area.innerHTML = `<button class="login-btn" onclick="toggleAuthModal(true)">Login</button>`; }
+        }
+
+        async function fetchAppData() {
+            setTimeout(() => { document.getElementById('loader').style.display = 'none'; }, 2000);
+            try {
+                const configDoc = await db.collection('app_config').doc('settings').get();
+                if (configDoc.exists) {
+                    const data = configDoc.data();
+                    APP_DATA.sliderData = data.sliderData || [];
+                    APP_DATA.payments = data.payments || {};
+                    if(data.headerLogo) document.getElementById('headerLogoImg').src = data.headerLogo;
+                    if(APP_DATA.payments.bkashImg) document.getElementById('bkashLogo').src = APP_DATA.payments.bkashImg;
+                    if(APP_DATA.payments.nagadImg) document.getElementById('nagadLogo').src = APP_DATA.payments.nagadImg;
+
+                    const pImg = document.getElementById('popupImg');
+                    const pLink = document.getElementById('popupLink');
+                    
+                    pImg.src = data.popupIcon || "https://cdn-icons-png.flaticon.com/512/2111/2111646.png";
+                    pLink.href = data.popupUrl || "https://t.me/your_telegram";
+                    pLink.style.display = 'block';
+                }
+                const catSnap = await db.collection('categories').get();
+                APP_DATA.categories = catSnap.docs.map(doc => doc.data());
+                renderUI();
+                document.getElementById('loader').style.display = 'none';
+            } catch (error) { console.log(error); document.getElementById('loader').style.display = 'none'; }
+        }
+
+        function renderUI() {
+            const sliderCont = document.getElementById('mainSlider');
+            if(APP_DATA.sliderData.length > 0) {
+                sliderCont.innerHTML = APP_DATA.sliderData.map((slide, i) => `<a href="${slide.link || '#'}" class="${i === 0 ? 'active' : ''}" target="_blank"><img src="${slide.img}"></a>`).join('');
+                startSlider();
+            }
+            let finalHtml = "";
+            APP_DATA.categories.forEach(cat => {
+                if (cat.products?.length > 0) {
+                    finalHtml += `<div class="section-title">${cat.name}</div><div class="product-grid">${cat.products.map(p => {
+                        const productStr = JSON.stringify(p).replace(/'/g, "&apos;");
+                        return `<div class="product-item" onclick='viewProduct(${productStr})'><div class="product-circle"><img src="${p.image}"></div><div class="product-name">${p.name}</div></div>`;
+                    }).join('')}</div>`;
+                }
+            });
+            document.getElementById('dynamicHomeContent').innerHTML = finalHtml;
+        }
+
+        function startSlider() {
+            const slides = document.querySelectorAll("#mainSlider a");
+            if(slides.length < 2) return;
+            window.slideTimer = setInterval(() => {
+                slides[slideIdx].classList.remove('active');
+                slideIdx = (slideIdx + 1) % slides.length;
+                slides[slideIdx].classList.add('active');
+            }, 4000);
+        }
+
+        function viewProduct(product) {
+            selectedProduct = product; selectedPackage = null;
+            document.getElementById('detailTitle').innerText = product.name;
+            document.getElementById('detailImg').src = product.image;
+            document.getElementById('detailDelivery').innerText = product.delivery || "Instant Delivery";
+            document.getElementById('inputLabel').innerText = product.inputLabel || "Player ID";
+            document.getElementById('playerTag').value = "";
+            document.getElementById('priceGrid').innerHTML = product.packages.map((pkg, i) => `<div class="price-item" onclick="selectPkg(this, ${i})"><span>${pkg.name}</span><span class="tk">${pkg.price} ৳</span></div>`).join('');
+            showSection('productDetailSection');
+        }
+
+        function selectPkg(el, idx) {
+            document.querySelectorAll('.price-item').forEach(p => p.classList.remove('selected'));
+            el.classList.add('selected'); selectedPackage = selectedProduct.packages[idx];
+        }
+
+        function toPayment() {
+            if(!currentUser) return toggleAuthModal(true);
+            if(!document.getElementById('playerTag').value) return alert('Enter Player Info');
+            if(!selectedPackage) return alert('Select Package');
+            document.getElementById('paySummaryText').innerHTML = `Item: <b>${selectedPackage.name}</b> | Total: <b style="color:red">${selectedPackage.price} ৳</b>`;
+            showSection('paymentSection');
+        }
+
+        function setMethod(method) {
+            document.querySelectorAll('.method-card').forEach(m => m.classList.remove('active'));
+            document.getElementById(method+'M').classList.add('active');
+            document.getElementById('payDetails').style.display = 'block';
+            document.getElementById('mName').innerText = method.toUpperCase();
+            selectedMethodNum = APP_DATA.payments[method] || "01XXXXXXXXX";
+            document.getElementById('adminPhone').innerText = selectedMethodNum;
+        }
+
+        function copyNum() { navigator.clipboard.writeText(selectedMethodNum); alert("Number Copied!"); }
+
+        async function submitOrder() {
+            const sNum = document.getElementById('senderPhone').value;
+            const trx = document.getElementById('trxID').value;
+            if(!sNum || !trx) return alert('Please fill payment info');
+            const orderData = {
+                orderId: '#' + Math.floor(10000 + Math.random() * 90000),
+                userEmail: currentUser.email,
+                product: selectedProduct.name,
+                package: selectedPackage.name,
+                price: selectedPackage.price,
+                playerInfo: document.getElementById('playerTag').value,
+                sender: sNum,
+                trxId: trx,
+                status: 'Pending',
+                timestamp: firebase.firestore.FieldValue.serverTimestamp(),
+                timeString: new Date().toLocaleString()
+            };
+            try {
+                await db.collection('orders').add(orderData);
+                alert('Order Submitted Successfully!');
+                showSection('orderSection');
+            } catch (e) { alert("Order failed!"); }
+        }
+
+        async function renderOrders() {
+            if(!currentUser) return;
+            const list = document.getElementById('orderList');
+            list.innerHTML = '<p style="text-align:center; padding:20px;">Loading orders...</p>';
+            try {
+                const snap = await db.collection('orders').where('userEmail', '==', currentUser.email).get();
+                if(snap.empty) {
+                    list.innerHTML = '<p style="text-align:center; opacity:0.6; padding:20px;">No orders found</p>';
+                    return;
+                }
+                
+                const sortedDocs = snap.docs
+                    .map(doc => doc.data())
+                    .sort((a, b) => {
+                        const timeA = a.timestamp ? a.timestamp.toMillis() : 0;
+                        const timeB = b.timestamp ? b.timestamp.toMillis() : 0;
+                        return timeB - timeA;
+                    });
+
+                list.innerHTML = sortedDocs.map(o => {
+                    const statusClass = (o.status || 'pending').toLowerCase();
+                    return `
+                    <div class="order-card">
+                        <div class="order-header">
+                            <div style="font-size: 19px; font-weight: 700; color: var(--secondary-color);">${o.product}</div>
+                            <span class="status-badge ${statusClass}">${o.status}</span>
+                        </div>
+                        <div class="order-body">
+                            <b>Package:</b> ${o.package} <br>
+                            <b>Total Price:</b> <span style="color:#e91e63; font-weight:700;">${o.price} ৳</span> <br>
+                            <b>TrxID:</b> ${o.trxId}
+                        </div>
+                        <div class="order-footer">
+                            ID: ${o.orderId} | ${o.timeString}
+                        </div>
+                    </div>`;
+                }).join('');
+            } catch (e) {
+                list.innerHTML = `<p style="text-align:center; color:red; padding:20px;">Error Loading Orders.</p>`;
+                console.log(e);
+            }
+        }
+
+        function showSection(id) {
+            if((id === 'orderSection' || id === 'profileSection') && !currentUser) { toggleAuthModal(true); return; }
+            document.querySelectorAll('.page-section').forEach(s => s.classList.remove('active-section'));
+            document.getElementById(id).classList.add('active-section');
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            if(id === 'homeSection') document.getElementById('btnH').classList.add('active');
+            if(id === 'orderSection') { document.getElementById('btnO').classList.add('active'); renderOrders(); }
+            if(id === 'profileSection') document.getElementById('btnP').classList.add('active');
+            window.scrollTo(0,0);
+        }
+
+        window.onload = fetchAppData;
+    </script>
+</body>
+</html>
